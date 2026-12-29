@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Herdy</title>
+<meta name="claude:search" content="Application de tâches ménagères gamifiée pour un couple. Chaque tâche terminée rapporte de l'XP et des pièces qui font grandir une famille d'animaux choisie par chaque joueur (lama, panda, renard, lapin, pingouin, chat). Les deux joueurs peuvent s'échanger ou troquer des tâches, s'entraider, acheter des accessoires et viser un objectif de couple. Style jeu mobile coloré avec une prairie illustrée.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8e6,#141a2b);--card:light-dark(#ffffff,#1f2740);--ink:light-dark(#1c2340,#f3f1ea);--soft:light-dark(#5d6383,#aab0c8);--line:light-dark(#efe4c8,#2c3554);--sun:#ffc531;--pink:#ff4f7b;--teal:#14b8a6;--plum:#3b2a6b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 12px;min-height:44px;width:100%}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+.btn{background:var(--plum);color:#fff;border-radius:14px;padding:10px 16px;min-height:44px;font-weight:800;box-shadow:0 3px 0 #0003}
+.btn:active{transform:translateY(2px);box-shadow:none}
+.btn.y{background:var(--sun);color:#2a1d00}.btn.p{background:var(--pink)}.btn.g{background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none}
+.ic{width:20px;height:20px;vertical-align:-4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--plum);color:#fff;position:sticky;top:0;z-index:20}
+.top .wrap{display:flex;align-items:center;gap:10px;min-height:58px}
+.top h1{font-size:28px;flex:1;color:var(--sun)}
+.chip{display:flex;align-items:center;gap:6px;background:#ffffff1f;border-radius:99px;padding:6px 12px;min-height:40px;font-weight:800}
+#me{padding:4px 12px 4px 4px}
+#me svg{width:32px;height:32px;background:#fff3;border-radius:50%}
+</style>
+<header class="top"><div class="wrap">
+  <h1>Herdy</h1>
+  <div class="chip" title="Série de jours"><span id="hStreak">0</span></div>
+  <div class="chip" title="Pièces"><span id="hCoins">0</span></div>
+  <button class="chip" id="me" aria-label="Changer de joueur"></button>
+</div></header>
+
+<style>
+.scene{background:linear-gradient(#8fd3ff,#cdeeff 60%);position:relative}
+.scene svg{display:block;width:100%;height:auto;max-height:46vh}
+.sw{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;background:#ffffffd9;border-radius:99px;padding:4px;gap:2px;color:#1c2340;max-width:calc(100% - 20px)}
+.sw button{border-radius:99px;padding:6px 14px;min-height:36px;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw button[aria-pressed=true]{background:var(--plum);color:#fff}
+.fam{background:var(--card);border-bottom:3px solid var(--line)}
+.fam .wrap{display:grid;gap:8px;padding-block:12px}
+.fam h2{font-size:24px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bar{height:16px;border-radius:99px;background:var(--line);overflow:hidden;flex:1;min-width:120px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#5eead4);border-radius:99px;transition:width .6s}
+.bar.h i{background:linear-gradient(90deg,var(--pink),#ff9ab3)}
+.small{font-size:14px;color:var(--soft)}
+.bob{animation:bob 2.6s ease-in-out infinite}
+.hop{animation:hop 1.8s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-2.5px)}}
+@keyframes hop{0%,60%,100%{transform:translateY(0)}75%{transform:translateY(-7px)}}
+</style>
+<section class="scene">
+  <div class="sw" id="sw"></div>
+  <svg id="meadow" viewBox="0 0 360 210" role="img" aria-label="La prairie et la famille d'animaux"></svg>
+</section>
+<section class="fam"><div class="wrap">
+  <div class="row"><h2 id="famName">Le troupeau</h2><span class="small" id="famCount"></span></div>
+  <div class="row"><div class="bar"><i id="xpBar" style="width:0"></i></div><span class="small" id="xpTxt"></span></div>
+  <div class="row"><b id="goalName" style="font-size:15px">Objectif de couple</b><div class="bar h"><i id="goalBar" style="width:0"></i></div><span class="small" id="goalTxt"></span><button class="small" id="goalEdit" style="text-decoration:underline;min-height:32px">modifier</button></div>
+</div></section>
+
+<style>
+.tabs{position:sticky;top:58px;z-index:15;background:var(--bg);border-bottom:2px solid var(--line)}
+.tabs .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-block:6px}
+.tabs button{border-radius:12px;min-height:44px;font-weight:800;font-size:14px;position:relative}
+.tabs button[aria-selected=true]{background:var(--sun);color:#2a1d00}
+.badge{position:absolute;top:2px;right:6px;background:var(--pink);color:#fff;border-radius:99px;font-size:11px;padding:0 6px;line-height:18px}
+.panel{padding-block:16px 90px;display:none}.panel.on{display:block}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px;margin-bottom:14px}
+.card h3{font-size:21px;margin-bottom:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:4px 8px;font-weight:800;font-size:14px}
+.seg button[aria-pressed=true]{border-color:var(--plum);background:var(--plum);color:#fff}
+details summary{cursor:pointer;font-weight:800;color:var(--soft);min-height:36px;display:flex;align-items:center}
+.task{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:2px dashed var(--line)}
+.task:first-of-type{border-top:0}
+.ck{width:44px;height:44px;border-radius:50%;border:3px solid var(--teal);flex:none;display:grid;place-items:center;transition:transform .15s}
+.ck:hover{background:#14b8a622}.ck:active{transform:scale(.9)}
+.task .t{flex:1}
+.task .t b{display:block;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:1px 8px;margin:2px 4px 0 0;background:var(--line)}
+.tag.xp{background:#14b8a62a;color:light-dark(#0b7c70,#5eead4)}.tag.late{background:#ff4f7b2a;color:var(--pink)}.tag.neg{background:#ffc5313a;color:light-dark(#8a5a00,#ffd36b)}
+.mini{border:2px solid var(--line);border-radius:12px;min-height:40px;padding:4px 10px;font-weight:800;font-size:13px}
+.x{min-height:40px;min-width:32px;color:var(--soft);font-size:20px}
+.empty{color:var(--soft);text-align:center;padding:12px}
+.done b{text-decoration:line-through;color:var(--soft)}
+</style>
+<nav class="tabs"><div class="wrap" role="tablist">
+  <button role="tab" data-tab="tasks" aria-selected="true">Tâches</button>
+  <button role="tab" data-tab="trades" aria-selected="false">Échanges<span class="badge" id="tbBadge" hidden></span></button>
+  <button role="tab" data-tab="shop" aria-selected="false">Boutique</button>
+  <button role="tab" data-tab="badges" aria-selected="false">Trophées</button>
+</div></nav>
+
+<main class="wrap">
+  <section class="panel on" id="p-tasks">
+    <form class="card" id="addForm" autocomplete="off">
+      <h3>Nouvelle tâche</h3>
+      <div class="row"><input id="fTitle" placeholder="Vider le lave-vaisselle…" maxlength="80" style="flex:1;min-width:180px"><button class="btn y" type="submit">Ajouter</button></div>
+      <div class="row" style="margin-top:10px"><button type="button" class="btn g" id="fMore" style="flex:1">Tâche détaillée</button><button type="button" class="btn" id="fGantt" style="flex:1">Planning (Gantt)</button></div>
+    </form>
+    <div class="card" id="quest"></div>
+    <div class="card"><h3 id="hMine">Mes tâches</h3><div id="lMine"></div></div>
+    <div class="card"><h3 id="hTheirs">Ses tâches</h3><div id="lTheirs"></div></div>
+    <div class="card"><h3>Terminées cette semaine</h3><p class="small" style="margin:0 0 4px">Touche une tâche pour changer qui l'a faite ou la remettre à faire.</p><div id="lDone"></div></div>
+  </section>
+
+  <section class="panel" id="p-trades">
+    <div class="card"><h3>Propositions reçues</h3><div id="lIn"></div></div>
+    <div class="card"><h3>Mes propositions</h3><div id="lOut"></div></div>
+    <div class="card"><h3>Historique</h3><div id="lHist"></div></div>
+  </section>
+
+  <style>
+  .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .item{border:2px solid var(--line);border-radius:18px;padding:10px;text-align:center;display:grid;gap:6px}
+  .item>svg{width:90px;height:100px;margin:0 auto}
+  .duel{display:grid;gap:8px}
+  .duel .r{display:grid;grid-template-columns:7em minmax(0,1fr) 4em;align-items:center;gap:8px;font-weight:800}
+  .bdg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .bd{border:2px solid var(--line);border-radius:16px;padding:10px;opacity:.45}
+  .bd.on{opacity:1;border-color:var(--sun);background:light-dark(#fff6d6,#3a3320)}
+  .bd b{display:block;font-family:"Baloo 2";font-size:18px}
+  </style>
+  <section class="panel" id="p-shop">
+    <div class="card"><h3>Accessoires pour le chef de famille</h3><p class="small" style="margin:0 0 10px">Les pièces se gagnent en finissant des tâches. Un seul couvre-chef à la fois.</p><div class="shop" id="lShop"></div></div>
+  </section>
+  <section class="panel" id="p-badges">
+    <div class="card"><h3>Duel de la semaine</h3><div class="duel" id="duel"></div></div>
+    <div class="card"><h3>Trophées</h3><div class="bdg" id="lBadges"></div></div>
+    <div class="card" id="codeBox" hidden><h3>Code du foyer</h3><p style="margin:0;font:800 26px 'Baloo 2';letter-spacing:2px" id="codeTxt"></p><p class="small" style="margin:0">À saisir sur le téléphone de l'autre au premier lancement.</p>
+      <div class="row" style="margin-top:10px"><button class="btn g" id="codeCopy" style="flex:1">Copier le code</button><button class="btn p" id="codeChange" style="flex:1">Changer de foyer</button></div></div>
+    <div class="card" id="appBox" hidden><h3>Application</h3><div class="row"><span class="small" id="appVer" style="flex:1"></span><button class="btn g" id="appCheck">Rechercher une mise à jour</button></div></div>
+    <div class="card"><h3>Règles du jeu</h3>
+      <p class="small" style="margin:0">Facile 10 XP, moyen 25, costaud 50. Chaque jour d'affilée ajoute +10 % (jusqu'à +50 %). Finir une tâche de l'autre rapporte +50 % : c'est un coup de main. Tous les 120 XP, un bébé naît, puis il grandit pendant les 360 XP suivants. 3 tâches dans la journée : +10 pièces. L'XP de vous deux remplit l'objectif de couple.</p></div>
+  </section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:#0d1020b3;z-index:50;display:grid;place-items:end center;padding:10px}
+.ov[hidden]{display:none}
+.sheet{background:var(--card);border-radius:24px;padding:18px;width:100%;max-width:520px;max-height:88vh;overflow:auto;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h2{font-size:28px;margin-bottom:6px}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.pick button{border:3px solid var(--line);border-radius:18px;padding:6px;font-weight:800;font-size:14px}
+.pick button[aria-pressed=true]{border-color:var(--pink);background:#ff4f7b18}
+.pick svg{width:100%;height:auto;max-height:90px}
+.opt{display:block;width:100%;text-align:start;border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin:6px 0;min-height:44px}
+.sheet.wide{max-width:1000px}
+.sheet label{display:block;margin-top:10px}
+textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 12px;width:100%;min-height:70px;resize:vertical}
+.tl{display:block;text-align:start;flex:1}
+.gw{overflow:auto;border:2px solid var(--line);border-radius:14px;margin-top:10px;max-height:62vh}
+.gr{display:flex;min-height:38px;border-top:1px solid var(--line);min-width:max-content}
+.gl{position:sticky;left:0;z-index:2;background:var(--card);width:118px;flex:none;padding:8px;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-right:2px solid var(--line)}
+.gp .gl{font-family:"Baloo 2";font-size:15px;background:var(--bg)}.gp .gt{background-color:var(--bg)}
+.gh{position:sticky;top:0;z-index:3;background:var(--card);border-top:0}
+.gt{position:relative;flex:none;background-image:repeating-linear-gradient(90deg,transparent 0 33px,var(--line) 33px 34px)}
+.gday{width:34px;flex:none;text-align:center;font-size:11px;line-height:1.25;padding:4px 0}
+.gday.we{background:#8881}.gday.td{background:var(--sun);color:#2a1d00;border-radius:6px;font-weight:800}
+.gb{position:absolute;top:8px;height:22px;border-radius:8px;border:2px solid #2b223066;min-width:14px}
+.gb.late{border-color:var(--pink);box-shadow:0 0 0 2px #ff4f7b55}.gb.done{opacity:.35}
+.gnow{position:absolute;top:0;bottom:0;width:2px;background:var(--pink);z-index:1}
+.key{display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:13px}.key i{width:16px;height:10px;border-radius:4px;display:inline-block}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--plum);color:#fff;border-radius:18px;padding:10px 12px 10px 16px;z-index:60;display:flex;gap:12px;align-items:center;font-weight:800;max-width:calc(100% - 24px);box-shadow:0 8px 24px #0005}
+.toast[hidden]{display:none}
+.toast button{color:var(--sun);font-weight:800;min-height:40px;padding:0 6px}
+.banner{background:var(--sun);color:#2a1d00;font-size:14px;font-weight:700;text-align:center;padding:6px 12px}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:70;width:100%;height:100%}
+</style>
+<div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastBtn" hidden>Annuler</button></div>
+<canvas id="fx"></canvas>
+
+<script src="config.js"></script>
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>o?JSON.parse(JSON.stringify(o)):o;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dstr(new Date());
+const yday=()=>{const d=new Date();d.setDate(d.getDate()-1);return dstr(d)};
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const I={
+ coin:'<svg class="ic" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="#ffc531" stroke="#b07800" stroke-width="1.5"/><circle cx="10" cy="10" r="4.5" fill="none" stroke="#b07800" stroke-width="1.5"/></svg>',
+ flame:'<svg class="ic" viewBox="0 0 20 20"><path d="M10 1.5c1 3.5 5.5 5.5 5.5 10a5.5 5.5 0 0 1-11 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2 3-.5-3 0-5.5 1-8z" fill="#ff7a2f"/><path d="M10 10c.6 1.6 2.6 2.4 2.6 4.4a2.6 2.6 0 0 1-5.2 0c0-1.4 1.6-2.4 2.6-4.4z" fill="#ffc531"/></svg>',
+ heart:'<svg class="ic" viewBox="0 0 20 20"><path d="M10 17.5S2 12.6 2 7.3A4 4 0 0 1 10 5a4 4 0 0 1 8 2.3c0 5.3-8 10.2-8 10.2z" fill="#ff4f7b"/></svg>',
+ check:'<svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ rep:'<svg width="12" height="12" viewBox="0 0 24 24" style="vertical-align:-1px"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'
+};
+
+/* ---------- Animaux ---------- */
+const SP={
+ lama:{n:'Lama',pl:'lamas',b:'#f6e6cb',bl:'#fffaf0',e:'banana',ei:'#e0b98c',neck:1,tuft:'#fffdf7',nose:'#7a5a3e',muz:'#fffaf0'},
+ panda:{n:'Panda',pl:'pandas',b:'#fbfbf7',bl:'#ffffff',e:'round',ec:'#24252b',feet:'#24252b',patch:'#24252b',nose:'#24252b'},
+ renard:{n:'Renard',pl:'renards',b:'#f27a2c',bl:'#fff3e6',e:'point',ec:'#f27a2c',ei:'#3a2a24',tail:'#f27a2c',tip:'#fff3e6',muz:'#fff3e6',nose:'#2b211d'},
+ lapin:{n:'Lapin',pl:'lapins',b:'#e9e2da',bl:'#fffaf6',e:'long',ei:'#f6b8c2',nose:'#e88a9a',tail:'#ffffff',bun:1},
+ pingouin:{n:'Pingouin',pl:'pingouins',b:'#2a2f3a',bl:'#ffffff',e:'none',feet:'#ffa62b',mask:'#ffffff',beak:'#ffa62b'},
+ toucan:{n:'Toucan',pl:'toucans',b:'#1f2129',bl:'#fff6d8',e:'none',feet:'#4f9dff',mask:'#ffd23f',ring:'#4f9dff',bigbeak:1},
+ chat:{n:'Chat',pl:'chats',b:'#9097a3',bl:'#f1f2f5',e:'point',ec:'#9097a3',ei:'#f6b8c2',tail:'#9097a3',nose:'#e88a9a',stripes:1}
+};
+const OL='stroke="#2b2230" stroke-width="2"';
+function animal(sp,acc,baby){
+ const c=SP[sp]||SP.lama,hx=50,hy=c.neck?34:50,r=baby?24:22;acc=acc||[];let s='';
+ if(c.tail&&c.bun)s+=`<circle cx="73" cy="98" r="7" fill="${c.tail}" ${OL}/>`;
+ else if(c.tail)s+=`<ellipse cx="76" cy="90" rx="17" ry="7.5" transform="rotate(-38 76 90)" fill="${c.tail}" ${OL}/>`+(c.tip?`<ellipse cx="87" cy="78" rx="6" ry="5" transform="rotate(-38 87 78)" fill="${c.tip}"/>`:'');
+ const f=c.feet||c.b;
+ s+=`<ellipse cx="39" cy="108" rx="9" ry="5" fill="${f}" ${OL}/><ellipse cx="61" cy="108" rx="9" ry="5" fill="${f}" ${OL}/>`;
+ if(c.neck)s+=`<rect x="39" y="${hy}" width="22" height="46" rx="11" fill="${c.b}" ${OL}/>`;
+ s+=`<ellipse cx="50" cy="88" rx="25" ry="21" fill="${c.b}" ${OL}/><ellipse cx="50" cy="93" rx="15" ry="13" fill="${c.bl}"/>`;
+ if(c.e==='banana')s+=[-1,1].map(k=>`<ellipse cx="${hx+k*13}" cy="${hy-22}" rx="5.5" ry="13" transform="rotate(${k*14} ${hx+k*13} ${hy-22})" fill="${c.b}" ${OL}/><ellipse cx="${hx+k*13}" cy="${hy-21}" rx="2.5" ry="8" transform="rotate(${k*14} ${hx+k*13} ${hy-21})" fill="${c.ei}"/>`).join('');
+ if(c.e==='round')s+=[-1,1].map(k=>`<circle cx="${hx+k*16}" cy="${hy-16}" r="8" fill="${c.ec}" ${OL}/>`).join('');
+ if(c.e==='point')s+=[-1,1].map(k=>`<path d="M${hx+k*21} ${hy-6}L${hx+k*16} ${hy-31}L${hx+k*3} ${hy-18}Z" fill="${c.ec}" ${OL} stroke-linejoin="round"/><path d="M${hx+k*17} ${hy-11}L${hx+k*15} ${hy-25}L${hx+k*8} ${hy-18}Z" fill="${c.ei}"/>`).join('');
+ if(c.e==='long')s+=[-1,1].map(k=>`<ellipse cx="${hx+k*9}" cy="${hy-31}" rx="6.5" ry="18" transform="rotate(${k*8} ${hx+k*9} ${hy-31})" fill="${c.b}" ${OL}/><ellipse cx="${hx+k*9}" cy="${hy-30}" rx="3" ry="12" transform="rotate(${k*8} ${hx+k*9} ${hy-30})" fill="${c.ei}"/>`).join('');
+ s+=`<circle cx="${hx}" cy="${hy}" r="${r}" fill="${c.b}" ${OL}/>`;
+ if(c.tuft)s+=`<circle cx="${hx-7}" cy="${hy-r+3}" r="6" fill="${c.tuft}" ${OL}/><circle cx="${hx+7}" cy="${hy-r+3}" r="6" fill="${c.tuft}" ${OL}/><circle cx="${hx}" cy="${hy-r}" r="7" fill="${c.tuft}" ${OL}/>`;
+ if(c.mask)s+=`<path d="M${hx} ${hy-8}c-6-6-15-3-15 5c0 9 7 15 15 15s15-6 15-15c0-8-9-11-15-5z" fill="${c.mask}"/>`;
+ if(c.stripes)s+=`<path d="M${hx-5} ${hy-r+3}v6M${hx} ${hy-r+2}v7M${hx+5} ${hy-r+3}v6" stroke="#5f6570" stroke-width="2.4" stroke-linecap="round"/>`;
+ if(c.muz)s+=`<ellipse cx="${hx}" cy="${hy+10}" rx="11" ry="7.5" fill="${c.muz}"/>`;
+ if(c.patch)s+=[-1,1].map(k=>`<ellipse cx="${hx+k*8.5}" cy="${hy+1}" rx="6.5" ry="7.5" transform="rotate(${k*-25} ${hx+k*8.5} ${hy+1})" fill="${c.patch}"/>`).join('');
+ const er=baby?4.6:3.8;
+ if(c.ring)s+=[-1,1].map(k=>`<circle cx="${hx+k*8.5}" cy="${hy+1}" r="${er+2.6}" fill="${c.ring}"/>`).join('');
+ s+=[-1,1].map(k=>`<circle cx="${hx+k*8.5}" cy="${hy+1}" r="${er}" fill="#1d1720"/><circle cx="${hx+k*8.5+1.3}" cy="${hy-.4}" r="1.4" fill="#fff"/>`).join('');
+ s+=[-1,1].map(k=>`<ellipse cx="${hx+k*15}" cy="${hy+9}" rx="4" ry="2.5" fill="#ff8fa3" opacity=".6"/>`).join('');
+ if(c.bigbeak)s+=`<path d="M${hx-6} ${hy+6}C${hx+6} ${hy-2} ${hx+30} ${hy+2} ${hx+34} ${hy+20}C${hx+20} ${hy+19} ${hx+4} ${hy+18} ${hx-5} ${hy+13}Z" fill="#ffa21a" stroke="#2b2230" stroke-width="1.8" stroke-linejoin="round"/><path d="M${hx-5} ${hy+7}C${hx+6} ${hy+1} ${hx+20} ${hy+2} ${hx+27} ${hy+8}" fill="none" stroke="#ffd23f" stroke-width="3" stroke-linecap="round"/><path d="M${hx+28} ${hy+11}C${hx+32} ${hy+13} ${hx+34} ${hy+17} ${hx+34} ${hy+20}C${hx+31} ${hy+20} ${hx+28} ${hy+19.5} ${hx+26} ${hy+19}Z" fill="#2b2230"/><path d="M${hx-3} ${hy+11}C${hx+8} ${hy+12} ${hx+18} ${hy+13} ${hx+26} ${hy+16}" fill="none" stroke="#e63950" stroke-width="1.6"/>`;
+ else if(c.beak)s+=`<path d="M${hx-5} ${hy+7}h10l-5 6z" fill="${c.beak}" stroke="#2b2230" stroke-width="1.4" stroke-linejoin="round"/>`;
+ else s+=`<ellipse cx="${hx}" cy="${hy+7.5}" rx="2.8" ry="2" fill="${c.nose}"/><path d="M${hx-4} ${hy+11}q2 2 4 0q2 2 4 0" fill="none" stroke="#2b2230" stroke-width="1.5" stroke-linecap="round"/>`;
+ const t=hy-r;
+ if(acc.includes('scarf')){const y=c.neck?70:hy+r-5;s+=`<rect x="31" y="${y}" width="38" height="9" rx="4.5" fill="#e63950" ${OL}/><rect x="53" y="${y+4}" width="9" height="17" rx="3" fill="#e63950" ${OL}/>`}
+ if(acc.includes('glasses'))s+=`<g fill="#ffffff40" stroke="#24202a" stroke-width="2"><circle cx="${hx-8.5}" cy="${hy+1}" r="6.5"/><circle cx="${hx+8.5}" cy="${hy+1}" r="6.5"/><path d="M${hx-2} ${hy}h4"/></g>`;
+ if(acc.includes('hat'))s+=`<rect x="${hx-12}" y="${t-17}" width="24" height="19" rx="2" fill="#24202a"/><rect x="${hx-12}" y="${t-5}" width="24" height="5" fill="#e63950"/><rect x="${hx-19}" y="${t}" width="38" height="5" rx="2.5" fill="#24202a"/>`;
+ if(acc.includes('crown'))s+=`<path d="M${hx-13} ${t+3}v-14l7 7 6-10 6 10 7-7v14z" fill="#ffc531" stroke="#a06a00" stroke-width="1.8" stroke-linejoin="round"/><circle cx="${hx}" cy="${t-3}" r="2.2" fill="#ff4f7b"/>`;
+ if(acc.includes('bow'))s+=`<g transform="translate(${hx+15} ${t+5})" ${OL}><path d="M0 0l-9-6v12zM0 0l9-6v12z" fill="#ff4f7b" stroke-linejoin="round"/><circle r="3" fill="#ff9ab3"/></g>`;
+ if(acc.includes('flower'))s+=`<g transform="translate(${hx-15} ${t+5})">${[0,72,144,216,288].map(a=>`<circle cx="${Math.cos(a*Math.PI/180)*4.5}" cy="${Math.sin(a*Math.PI/180)*4.5}" r="3.6" fill="#fff" stroke="#2b2230" stroke-width="1.2"/>`).join('')}<circle r="3" fill="#ffc531"/></g>`;
+ return s;
+}
+const ART=(sp,acc,baby)=>`<svg viewBox="0 -12 100 128" aria-hidden="true">${animal(sp,acc,baby)}</svg>`;
+
+/* ---------- Règles ---------- */
+const BIRTH=120,GROW=360,BASE=[0,10,25,50],COINS=[0,2,5,10];
+function family(xp){const n=Math.min(12,1+Math.floor(xp/BIRTH)),m=[];for(let i=0;i<n;i++){const age=xp-i*BIRTH;m.push(i===0?1:Math.min(1,.42+age/GROW*.58))}return m}
+const SHOP=[{id:'flower',n:'Fleur',p:15,head:1},{id:'bow',n:'Nœud',p:20,head:1},{id:'scarf',n:'Écharpe',p:25},{id:'glasses',n:'Lunettes',p:35},{id:'hat',n:'Haut-de-forme',p:45,head:1},{id:'crown',n:'Couronne',p:120,head:1}];
+const BADGES=[
+ {n:'Premier pas',d:'1 tâche terminée',ok:p=>p.st.done>=1},
+ {n:'Bonne lancée',d:'10 tâches',ok:p=>p.st.done>=10},
+ {n:'Machine',d:'50 tâches',ok:p=>p.st.done>=50},
+ {n:'Petite flamme',d:'3 jours d\'affilée',ok:p=>p.st.best>=3},
+ {n:'Semaine en feu',d:'7 jours d\'affilée',ok:p=>p.st.best>=7},
+ {n:'Coup de main',d:'5 tâches de l\'autre',ok:p=>p.st.helps>=5},
+ {n:'Négociateur',d:'3 échanges conclus',ok:p=>p.st.trades>=3},
+ {n:'Grande famille',d:'6 membres',ok:p=>family(p.xp).length>=6},
+ {n:'Tribu',d:'12 membres',ok:p=>family(p.xp).length>=12},
+ {n:'Coquet',d:'1 accessoire acheté',ok:p=>p.items.length>=1},
+ {n:'Fortune',d:'300 pièces gagnées',ok:p=>p.st.earned>=300}
+];
+
+/* ---------- Données ---------- */
+const S={tasks:{},players:{},trades:{},couple:null};
+const ready={tasks:0,players:0,trades:0,couple:0};
+let db=null,mode='wait',me=LS.get('tt_me'),view='me',tab='tasks';
+const other=id=>id==='a'?'b':'a';
+const P=id=>{const p=S.players[id];if(!p)return null;p.st=Object.assign({done:0,helps:0,trades:0,best:0,earned:0},p.st||{});p.items=p.items||[];p.eq=p.eq||[];return p};
+const nameOf=id=>P(id)?.name||'Ta moitié';
+const couple=()=>S.couple||{goal:'Soirée restaurant',target:500,progress:0,wins:0};
+const isReady=()=>mode==='local'||(ready.tasks&&ready.players&&ready.trades&&ready.couple);
+
+function saveLocal(){LS.set('tt_local',{tasks:S.tasks,players:S.players,trades:S.trades,couple:S.couple})}
+async function put(coll,id,obj){
+ if(coll==='meta')S.couple=obj;else S[coll][id]=obj;
+ if(db){try{await db.doc(coll+'/'+id).set(obj)}catch(e){toast('Pas de connexion : la modification sera envoyée plus tard')}}else saveLocal();
+}
+async function del(coll,id){delete S[coll][id];if(db){try{await db.doc(coll+'/'+id).delete()}catch(e){}}else saveLocal()}
+
+/* ---------- Prairie ---------- */
+const SLOTS=[[160,176],[222,181],[100,171],[278,172],[188,198],[58,190],[318,194],[128,201],[252,201],[24,168],[338,166],[205,166]];
+function drawMeadow(){
+ const id=view==='me'?me:other(me),p=P(id);
+ let s=`<defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fdc6e"/><stop offset="1" stop-color="#4fb35a"/></linearGradient></defs>
+ <circle cx="312" cy="38" r="20" fill="#ffd84a"/><circle cx="312" cy="38" r="28" fill="#ffd84a" opacity=".25"/>
+ <g fill="#fff" opacity=".9"><ellipse cx="60" cy="40" rx="26" ry="9"/><ellipse cx="76" cy="33" rx="15" ry="10"/><ellipse cx="210" cy="26" rx="22" ry="7"/><ellipse cx="222" cy="20" rx="12" ry="8"/></g>
+ <path d="M0 132Q70 92 150 124T300 112T360 120V210H0Z" fill="#a8e38a"/>
+ <path d="M0 150Q90 128 190 146T360 140V210H0Z" fill="url(#gr)"/>
+ <g fill="#3f9c4a">${[[30,160],[120,152],[240,158],[330,150],[80,196],[300,202]].map(([x,y])=>`<path d="M${x} ${y}l3-7 2 7 3-5 1 5z"/>`).join('')}</g>
+ <g>${[[44,154,'#ff4f7b'],[268,150,'#fff'],[150,204,'#ffc531'],[345,186,'#fff']].map(([x,y,c])=>`<circle cx="${x}" cy="${y}" r="3" fill="${c}"/><circle cx="${x}" cy="${y}" r="1.2" fill="#ffc531"/>`).join('')}</g>`;
+ if(!p){
+  s+=`<g transform="translate(180 168)"><ellipse rx="22" ry="6" cy="16" fill="#0002"/><ellipse rx="17" ry="21" fill="#fff8e6" stroke="#2b2230" stroke-width="2"/><path d="M-12 -4l6 5 6-6 6 6 6-5" fill="none" stroke="#2b2230" stroke-width="2"/></g><text x="180" y="118" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="15" fill="#1c2340">${id===me?'Crée ta famille':'En attente de '+esc(nameOf(id))}</text>`;
+ }else{
+  const fam=family(p.xp);const items=fam.map((sc,i)=>({sc,i,x:SLOTS[i][0],y:SLOTS[i][1]})).sort((a,b)=>a.y-b.y);
+  s+=items.map(m=>{const d=m.y/190,k=(m.i===0?.78:.72)*m.sc*d,baby=m.sc<.8;
+   return `<g transform="translate(${m.x-50*k} ${m.y-110*k}) scale(${k})"><ellipse cx="50" cy="111" rx="24" ry="5" fill="#0003"/><g class="${baby?'hop':'bob'}" style="animation-delay:${(m.i*.37)%2}s">${animal(p.animal,m.i===0?p.eq:[],baby)}</g></g>`}).join('');
+ }
+ $('#meadow').innerHTML=s;
+}
+
+/* ---------- Rendu ---------- */
+function render(){
+ if(mode==='wait'){$('#lMine').innerHTML='<p class="empty">Connexion au troupeau…</p>';return}
+ const mp=P(me),op=P(other(me));
+ if(isReady()&&(!me||!mp)){if($('#ov').hidden)setup();drawMeadow();return}
+ if(!isReady())return;
+ $('#hCoins').innerHTML=I.coin+' '+(mp?mp.coins:0);
+ $('#hStreak').innerHTML=I.flame+' '+(mp&&(mp.last===today()||mp.last===yday())?mp.streak:0);
+ $('#me').innerHTML=(mp?ART(mp.animal,[],0):'')+'<span>'+esc(mp?.name||'?')+'</span>';
+ $('#sw').innerHTML=`<button data-v="me" aria-pressed="${view==='me'}">Ma famille</button><button data-v="them" aria-pressed="${view==='them'}">Famille de ${esc(nameOf(other(me)))}</button>`;
+ drawMeadow();
+ const vp=P(view==='me'?me:other(me));
+ if(vp){const f=family(vp.xp),c=SP[vp.animal]||SP.lama,next=BIRTH-vp.xp%BIRTH;
+  $('#famName').textContent='Famille '+vp.fam;
+  $('#famCount').textContent=f.length+' '+(f.length>1?c.pl:c.n.toLowerCase())+' · '+vp.xp+' XP';
+  $('#xpBar').style.width=(100*(vp.xp%BIRTH)/BIRTH)+'%';
+  $('#xpTxt').textContent=f.length>=12?'Famille au complet':'Bébé dans '+next+' XP';
+ }else{$('#famName').textContent='Pas encore de famille';$('#famCount').textContent='';$('#xpBar').style.width='0';$('#xpTxt').textContent=''}
+ const c=couple();$('#goalName').textContent=c.goal;$('#goalBar').style.width=Math.min(100,100*c.progress/c.target)+'%';$('#goalTxt').textContent=c.progress+' / '+c.target+(c.wins?' · gagné '+c.wins+'×':'');
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+ document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab));
+ const inc=Object.values(S.trades).filter(t=>t.status==='open'&&t.to===me).length;
+ $('#tbBadge').hidden=!inc;$('#tbBadge').textContent=inc;
+ renderTasks();renderTrades();renderShop();renderBadges();
+}
+const negoIds=()=>{const s=new Set();Object.values(S.trades).forEach(t=>{if(t.status==='open'){s.add(t.task);if(t.swap)s.add(t.swap)}});return s};
+const UNIT={d:'jours',w:'semaines',m:'mois'};
+const repTxt=t=>{const n=+t.every||1;return n===1?{d:'chaque jour',w:'chaque semaine',m:'chaque mois'}[t.rep]:(t.rep==='w'?'toutes les ':'tous les ')+n+' '+UNIT[t.rep]};
+const dm=ds=>ds.slice(8)+'/'+ds.slice(5,7);
+function addUnit(ds,r,n){const d=new Date(ds+'T12:00');if(r==='d')d.setDate(d.getDate()+n);else if(r==='w')d.setDate(d.getDate()+7*n);else d.setMonth(d.getMonth()+n);return dstr(d)}
+const addDays=(ds,n)=>addUnit(ds,'d',n);
+const dayDiff=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+function taskRow(t,neg){
+ const td=today(),late=t.due&&t.due<td,x=BASE[t.pts],mine=t.owner===me;
+ const xp=t.collab?`+${x} XP chacun`:`+${mine?x:Math.round(x*1.5)} XP${mine?'':' · coup de main'}`;
+ const tags=[`<span class="tag xp">${xp}</span>`,
+  t.proj?`<span class="tag">${esc(t.proj)}</span>`:'',
+  t.collab?`<span class="tag neg">À deux${mine?'':' · resp. '+esc(nameOf(t.owner))}</span>`:'',
+  t.start&&t.start>td?`<span class="tag">dès le ${dm(t.start)}</span>`:'',
+  t.due?`<span class="tag ${late?'late':''}">${late?'En retard · ':'avant le '}${dm(t.due)}</span>`:'',
+  t.rep?`<span class="tag">${I.rep} ${repTxt(t)}</span>`:'',
+  t.cal?'<span class="tag">Agenda</span>':'',
+  neg.has(t.id)?'<span class="tag neg">en négociation</span>':''].join('');
+ return `<div class="task"><button class="ck" data-act="done" data-id="${esc(t.id)}" aria-label="Terminer ${esc(t.title)}">${I.check}</button>
+ <button class="t tl" data-act="open" data-id="${esc(t.id)}"><b>${esc(t.title)}</b>${tags}</button>
+ ${mine&&!t.collab&&!neg.has(t.id)?`<button class="mini" data-act="trade" data-id="${esc(t.id)}">Échanger</button>`:''}</div>`;
+}
+function renderTasks(){
+ const all=Object.values(S.tasks),neg=negoIds(),td=today();
+ const key=t=>(t.start&&t.start>td?'1':'0')+(t.due||'9999')+(t.start||'');
+ const sort=(a,b)=>key(a)<key(b)?-1:key(a)>key(b)?1:a.created-b.created;
+ const todo=all.filter(t=>t.status==='todo');
+ const mine=todo.filter(t=>t.owner===me||t.collab).sort(sort),theirs=todo.filter(t=>t.owner===other(me)&&!t.collab).sort(sort);
+ $('#hMine').textContent='Mes tâches et tâches à deux';
+ $('#hTheirs').textContent='Tâches de '+nameOf(other(me));
+ $('#lMine').innerHTML=mine.map(t=>taskRow(t,neg)).join('')||'<p class="empty">Rien à faire. Ton troupeau fait la sieste.</p>';
+ $('#lTheirs').innerHTML=theirs.map(t=>taskRow(t,neg)).join('')||'<p class="empty">Aucune tâche de ce côté.</p>';
+ const t0=new Date();t0.setHours(0,0,0,0);t0.setDate(t0.getDate()-6);
+ const done=all.filter(t=>t.status==='done'&&t.doneAt>=t0.getTime()).sort((a,b)=>b.doneAt-a.doneAt);
+ const when=ms=>{const d=dstr(new Date(ms));return d===td?'aujourd\'hui':d===yday()?'hier':'le '+dm(d)};
+ $('#lDone').innerHTML=done.map(t=>`<div class="task done"><button class="t tl" data-act="doneinfo" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="tag xp">+${t.xp} XP</span><span class="tag ${t.doneBy===me?'':'neg'}">Fait par ${esc(nameOf(t.doneBy))}${t.collab?' · à deux':''}</span><span class="tag">${when(t.doneAt)}</span></button></div>`).join('')||'<p class="empty">Pas encore de tâche finie cette semaine.</p>';
+ const p=P(me);const q=p&&p.qDay===today()?p.qCount:0;
+ $('#quest').innerHTML=`<div class="row"><h3 style="margin:0;flex:1">Quête du jour</h3><span class="small">${Math.min(q,3)}/3 tâches · +10 ${I.coin}</span></div><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,q/3*100)}%"></i></div>`;
+}
+function tradeTxt(t){
+ const a=S.tasks[t.task],b=t.swap&&S.tasks[t.swap];const ta=esc(a?a.title:'tâche supprimée'),tb=esc(b?b.title:'tâche supprimée');
+ return t.kind==='swap'?`« ${ta} » contre « ${tb} »`:`« ${ta} »${t.bonus?` contre ${t.bonus} ${I.coin}`:' (gratuitement)'}`;
+}
+function renderTrades(){
+ const tr=Object.values(S.trades).sort((a,b)=>b.at-a.at);
+ $('#lIn').innerHTML=tr.filter(t=>t.status==='open'&&t.to===me).map(t=>`<div class="task"><div class="t"><b>${esc(nameOf(t.from))} te propose ${tradeTxt(t)}</b></div><button class="btn" data-act="acc" data-id="${esc(t.id)}">Accepter</button><button class="mini" data-act="ref" data-id="${esc(t.id)}">Refuser</button></div>`).join('')||'<p class="empty">Aucune proposition pour l\'instant.</p>';
+ $('#lOut').innerHTML=tr.filter(t=>t.status==='open'&&t.from===me).map(t=>`<div class="task"><div class="t"><b>À ${esc(nameOf(t.to))} : ${tradeTxt(t)}</b><span class="small">En attente de réponse</span></div><button class="mini" data-act="cancel" data-id="${esc(t.id)}">Retirer</button></div>`).join('')||'<p class="empty">Depuis une de tes tâches, touche « Échanger ».</p>';
+ $('#lHist').innerHTML=tr.filter(t=>t.status!=='open').slice(0,10).map(t=>`<div class="task"><div class="t"><b>${esc(nameOf(t.from))} → ${esc(nameOf(t.to))} : ${tradeTxt(t)}</b><span class="tag ${t.status==='ok'?'xp':'late'}">${t.status==='ok'?'Accepté':'Refusé'}</span></div></div>`).join('')||'<p class="empty">Pas encore d\'échange.</p>';
+}
+function renderShop(){
+ const p=P(me);if(!p)return;
+ $('#lShop').innerHTML=SHOP.map(it=>{const own=p.items.includes(it.id),on=p.eq.includes(it.id);
+  return `<div class="item">${ART(p.animal,[it.id],0)}<b>${it.n}</b>${own?`<button class="btn ${on?'g':''}" data-act="equip" data-id="${it.id}">${on?'Retirer':'Porter'}</button>`:`<button class="btn y" data-act="buy" data-id="${it.id}" ${p.coins<it.p?'disabled style="opacity:.5"':''}>${I.coin} ${it.p}</button>`}</div>`}).join('');
+}
+function renderBadges(){
+ const p=P(me);if(!p)return;
+ const mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+ const wk={a:0,b:0};Object.values(S.tasks).forEach(t=>{if(t.status==='done'&&t.doneAt>=mon.getTime()&&wk[t.doneBy]!=null)wk[t.doneBy]+=t.xp||0});
+ const mx=Math.max(1,wk.a,wk.b);
+ $('#duel').innerHTML=[me,other(me)].map(id=>`<div class="r"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nameOf(id))}</span><div class="bar ${id===me?'':'h'}"><i style="width:${wk[id]/mx*100}%"></i></div><span>${wk[id]} XP</span></div>`).join('')+`<p class="small" style="margin:0">Remis à zéro chaque lundi.</p>`;
+ $('#lBadges').innerHTML=BADGES.map(b=>`<div class="bd ${b.ok(p)?'on':''}"><b>${b.n}</b><span class="small">${b.d}</span></div>`).join('');
+}
+
+/* ---------- Actions ---------- */
+let undo=null;
+async function complete(id){
+ const t=S.tasks[id],p=clone(P(me));if(!t||t.status!=='todo'||!p)return;
+ const prev={t:clone(t),p:clone(p),c:clone(S.couple)};
+ const help=!t.collab&&t.owner!==me,td=today();
+ if(p.last!==td){p.streak=p.last===yday()?(p.streak||0)+1:1;p.last=td}
+ const mult=1+Math.min(p.streak-1,5)*.1;
+ const xp=Math.round(BASE[t.pts]*mult*(help?1.5:1)),coins=Math.round(COINS[t.pts]*mult*(help?1.5:1));
+ const before=family(p.xp).length;
+ p.xp+=xp;p.coins+=coins;p.st.done++;p.st.earned+=coins;p.st.best=Math.max(p.st.best,p.streak);if(help)p.st.helps++;
+ let msg=`+${xp} XP · +${coins} pièces`;
+ if(p.qDay!==td){p.qDay=td;p.qCount=0;p.qDone=0}
+ p.qCount++;if(p.qCount>=3&&!p.qDone){p.qDone=1;p.coins+=10;p.st.earned+=10;msg+=' · quête +10'}
+ let pp=null,bx=0;
+ if(t.collab&&P(other(me))){pp=clone(P(other(me)));prev.pp=clone(pp);bx=BASE[t.pts];const bc=COINS[t.pts];pp.xp+=bx;pp.coins+=bc;pp.st.earned+=bc;pp.st.done++;msg+=` · +${bx} XP pour ${nameOf(other(me))}`}
+ const c=clone(couple());c.progress+=xp+bx;let goal=false;if(c.progress>=c.target){c.progress-=c.target;c.wins=(c.wins||0)+1;goal=true}
+ let rec=null;
+ if(t.rep){const n=+t.every||1,anchor=t.due||t.start||td;let nx=addUnit(anchor,t.rep,n),k=0;while(nx<td&&k++<500)nx=addUnit(nx,t.rep,n);
+  const span=t.start&&t.due?dayDiff(t.start,t.due):0;
+  rec=Object.assign(clone(t),{id:uid(),created:Date.now(),cal:0,due:t.due?nx:'',start:t.start?(t.due?addDays(nx,-span):nx):''})}
+ const nt=Object.assign(clone(t),{status:'done',doneAt:Date.now(),doneBy:me,xp,coins,next:rec?rec.id:''});
+ S.tasks[id]=nt;S.players[me]=p;S.couple=c;if(rec)S.tasks[rec.id]=rec;if(pp)S.players[pp.id]=pp;render();
+ const born=family(p.xp).length>before;
+ if(goal){toastMsg('Objectif atteint : '+c.goal+' !',0);burst(160)}
+ else if(born){toastMsg('Un bébé '+(SP[p.animal]||SP.lama).n.toLowerCase()+' est né !',0);view='me';drawMeadow();burst(120)}
+ else{toastMsg(msg,1);burst(40)}
+ undo=Object.assign(prev,{rec:rec&&rec.id});
+ await Promise.all([put('tasks',id,nt),put('players',me,p),put('meta','couple',c),rec&&put('tasks',rec.id,rec),pp&&put('players',pp.id,pp)]);
+}
+async function doUndo(){
+ const u=undo;undo=null;$('#toast').hidden=true;if(!u)return;
+ if(u.t)await put('tasks',u.t.id,u.t);if(u.p)await put('players',me,u.p);if(u.pp)await put('players',u.pp.id,u.pp);if(u.c)await put('meta','couple',u.c);if(u.rec)await del('tasks',u.rec);render();
+}
+async function addTask(e){
+ e.preventDefault();const title=$('#fTitle').value.trim();if(!title||!isReady())return;
+ const t=newTask({title});
+ $('#fTitle').value='';
+ S.tasks[t.id]=t;render();await put('tasks',t.id,t);
+}
+/* ---------- Tâche terminée : qui l'a faite ---------- */
+function gains(t,doer){
+ const help=!t.collab&&t.owner!==doer,pd=P(doer),mult=pd?1+Math.min(Math.max((pd.streak||1)-1,0),5)*.1:1;
+ return {xp:Math.round(BASE[t.pts]*mult*(help?1.5:1)),coins:Math.round(COINS[t.pts]*mult*(help?1.5:1)),help,bx:t.collab?BASE[t.pts]:0,bc:t.collab?COINS[t.pts]:0};
+}
+// Retire (sign=-1) ou ajoute (sign=1) ce qu'une tâche a rapporté, dans les copies de joueurs ps.
+function applyGain(ps,t,doer,g,sign){
+ const d=ps[doer],o=ps[other(doer)];
+ if(d){d.xp=Math.max(0,d.xp+sign*g.xp);d.coins=Math.max(0,d.coins+sign*g.coins);d.st.done=Math.max(0,d.st.done+sign);d.st.earned=Math.max(0,d.st.earned+sign*g.coins);if(g.help)d.st.helps=Math.max(0,d.st.helps+sign)}
+ if(o&&g.bx){o.xp=Math.max(0,o.xp+sign*g.bx);o.coins=Math.max(0,o.coins+sign*g.bc);o.st.earned=Math.max(0,o.st.earned+sign*g.bc)}
+ return sign*(g.xp+(o?g.bx:0));
+}
+const oldGain=t=>({xp:t.xp||0,coins:t.coins||0,help:!t.collab&&t.owner!==t.doneBy,bx:t.collab?BASE[t.pts]:0,bc:t.collab?COINS[t.pts]:0});
+function doneSheet(id){
+ const t=S.tasks[id];if(!t||t.status!=='done')return;const o=other(me);
+ openSheet(`<h2>${esc(t.title)}</h2><p class="small" style="margin:0">Terminée par <b>${esc(nameOf(t.doneBy))}</b> · +${t.xp} XP${t.collab?' · tâche à deux':''}</p>
+ <p class="small" style="margin:14px 0 4px">Qui l'a vraiment faite ?</p>
+ <div class="seg" id="dW">${[me,o].map(id2=>`<button type="button" data-v="${id2}" aria-pressed="${t.doneBy===id2}">${id2===me?'Moi':esc(nameOf(id2))}</button>`).join('')}</div>
+ <p class="small" style="margin:8px 0 0">L'XP, les pièces et l'étiquette passent à cette personne.</p>
+ <div class="row" style="margin-top:14px"><button class="btn y" type="button" id="dOk" style="flex:1">Enregistrer</button><button class="btn g" type="button" data-act="close" style="flex:1">Annuler</button></div>
+ <button class="btn p" type="button" id="dRe" style="width:100%;margin-top:8px">Remettre à faire</button>`);
+ let who=t.doneBy;
+ $('#dW').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;who=b.dataset.v;$('#dW').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+ $('#dOk').onclick=()=>{closeSheet();if(who!==t.doneBy)reassign(id,who)};
+ $('#dRe').onclick=()=>{closeSheet();reopen(id)};
+}
+async function reassign(id,who){
+ const t=S.tasks[id];if(!t||!P(who))return toastMsg('Ce joueur n\'existe pas encore',0);
+ const ps={a:clone(P('a')),b:clone(P('b'))},c=clone(couple());
+ let d=applyGain(ps,t,t.doneBy,oldGain(t),-1);
+ const g=gains(t,who);d+=applyGain(ps,t,who,g,1);
+ c.progress=Math.max(0,c.progress+d);
+ const nt=Object.assign(clone(t),{doneBy:who,xp:g.xp,coins:g.coins});
+ S.tasks[id]=nt;['a','b'].forEach(k=>{if(ps[k])S.players[k]=ps[k]});S.couple=c;render();
+ toastMsg('Tâche attribuée à '+nameOf(who)+' · +'+g.xp+' XP',0);
+ await Promise.all([put('tasks',id,nt),put('meta','couple',c),...['a','b'].filter(k=>ps[k]).map(k=>put('players',k,ps[k]))]);
+}
+async function reopen(id){
+ const t=S.tasks[id];if(!t)return;
+ const ps={a:clone(P('a')),b:clone(P('b'))},c=clone(couple());
+ c.progress=Math.max(0,c.progress+applyGain(ps,t,t.doneBy,oldGain(t),-1));
+ const nt=Object.assign(clone(t),{status:'todo',doneAt:0,doneBy:'',xp:0,coins:0,next:''});
+ const nx=t.next&&S.tasks[t.next];const dropNext=nx&&nx.status==='todo';
+ S.tasks[id]=nt;if(dropNext)delete S.tasks[t.next];['a','b'].forEach(k=>{if(ps[k])S.players[k]=ps[k]});S.couple=c;render();
+ toastMsg('Tâche remise à faire',0);
+ await Promise.all([put('tasks',id,nt),put('meta','couple',c),dropNext&&del('tasks',t.next),...['a','b'].filter(k=>ps[k]).map(k=>put('players',k,ps[k]))]);
+}
+async function removeTask(id){const t=S.tasks[id];if(!t)return;undo={t:clone(t)};delete S.tasks[id];render();toastMsg('Tâche supprimée',1);await del('tasks',id)}
+
+function openSheet(h,wide){$('#sheet').innerHTML=h;$('#sheet').classList.toggle('wide',!!wide);$('#ov').hidden=false;const f=$('#sheet').querySelector('button,input');f&&f.focus()}
+const newTask=o=>Object.assign({id:uid(),title:'',proj:'',notes:'',pts:2,owner:me,collab:false,start:today(),due:'',rep:'',every:1,cal:0,status:'todo',created:Date.now(),by:me},o);
+
+/* ---------- Fiche tâche ---------- */
+function taskSheet(id,title){
+ const ed=id&&S.tasks[id],t=ed?Object.assign(newTask(),clone(S.tasks[id])):newTask({title:title||''}),o=other(me);
+ const projs=[...new Set(Object.values(S.tasks).map(x=>x.proj).filter(Boolean))].sort();
+ const seg=(k,opts,v)=>`<div class="seg" data-k="${k}">${opts.map(([val,lab])=>`<button type="button" data-v="${val}" aria-pressed="${String(val)===String(v)}">${lab}</button>`).join('')}</div>`;
+ openSheet(`<h2>${ed?'Modifier la tâche':'Nouvelle tâche'}</h2><form id="tF" autocomplete="off">
+ <label class="small">Titre<input id="tT" maxlength="80" required value="${esc(t.title)}"></label>
+ <label class="small">Projet (facultatif)<input id="tP" maxlength="40" list="tPl" placeholder="Rénovation salle de bain…" value="${esc(t.proj)}"></label>
+ <datalist id="tPl">${projs.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+ <p class="small" style="margin:10px 0 4px">Responsable</p>${seg('owner',[[me,'Moi'],[o,esc(nameOf(o))]],t.owner)}
+ <p class="small" style="margin:10px 0 4px">Contribution</p>${seg('collab',[['0','Seul·e'],['1','À deux : XP pour les deux']],t.collab?1:0)}
+ <p class="small" style="margin:10px 0 4px">Difficulté</p>${seg('pts',[[1,'Facile · 10'],[2,'Moyen · 25'],[3,'Costaud · 50']],t.pts)}
+ <div class="row"><label class="small" style="flex:1;min-width:130px">Début<input type="date" id="tS" value="${esc(t.start)}"></label><label class="small" style="flex:1;min-width:130px">Échéance<input type="date" id="tE" value="${esc(t.due)}"></label></div>
+ <div class="row"><label class="small" style="flex:2;min-width:150px">Répétition<select id="tR">${[['','Jamais'],['d','Tous les X jours'],['w','Toutes les X semaines'],['m','Tous les X mois']].map(([v,l])=>`<option value="${v}" ${t.rep===v?'selected':''}>${l}</option>`).join('')}</select></label>
+ <label class="small" style="flex:1;min-width:90px">X =<input type="number" id="tN" min="1" max="52" value="${+t.every||1}"></label></div>
+ <label class="small">Notes<textarea id="tNo" maxlength="500" placeholder="Détails, matériel, liens…">${esc(t.notes)}</textarea></label>
+ <div class="row" style="margin-top:14px"><button class="btn y" type="submit" style="flex:1">Enregistrer</button><button class="btn" type="button" id="tCal" style="flex:1">Enregistrer + Google Agenda</button></div>
+ <div class="row" style="margin-top:8px">${ed?`<button class="btn p" type="button" id="tDel" style="flex:1">Supprimer</button>`:''}<button class="btn g" type="button" data-act="close" style="flex:1">Annuler</button></div></form>`);
+ const st={owner:t.owner,collab:t.collab?1:0,pts:t.pts};
+ $('#tF').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;const g=b.parentNode;st[g.dataset.k]=g.dataset.k==='owner'?b.dataset.v:+b.dataset.v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+ const save=async cal=>{
+  const title=$('#tT').value.trim();if(!title)return toastMsg('Donne un titre à la tâche',0);
+  const start=$('#tS').value,due=$('#tE').value;if(start&&due&&due<start)return toastMsg('L\'échéance est avant le début',0);
+  const n=Object.assign(clone(t),{title,proj:$('#tP').value.trim(),notes:$('#tNo').value.trim(),owner:st.owner,collab:!!st.collab,pts:st.pts,start,due,rep:$('#tR').value,every:Math.max(1,Math.min(52,+$('#tN').value||1))});
+  if(cal)n.cal=Date.now();
+  closeSheet();S.tasks[n.id]=n;render();toastMsg(ed?'Tâche modifiée':'Tâche ajoutée',0);
+  if(cal)toCalendar(n);
+  await put('tasks',n.id,n)};
+ $('#tF').onsubmit=e=>{e.preventDefault();save(0)};
+ $('#tCal').onclick=()=>save(1);
+ if(ed)$('#tDel').onclick=()=>{closeSheet();removeTask(t.id)};
+}
+
+/* ---------- Google Agenda ---------- */
+function toCalendar(t){
+ const s0=t.start||t.due||today(),e0=t.due||s0;
+ const title='Herdy · '+t.title;
+ const desc=['Responsable : '+nameOf(t.owner)+(t.collab?' (à deux)':''),t.proj?'Projet : '+t.proj:'','Difficulté : '+['','facile','moyenne','costaude'][t.pts]+' ('+BASE[t.pts]+' XP)',t.notes].filter(Boolean).join('\n');
+ const rr=t.rep?'FREQ='+{d:'DAILY',w:'WEEKLY',m:'MONTHLY'}[t.rep]+';INTERVAL='+(+t.every||1):'';
+ const AND=window.Android;
+ if(AND&&AND.addEvent){try{AND.addEvent(title,desc,s0,e0,rr);return}catch(e){}}
+ const url='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(title)+'&dates='+s0.replace(/-/g,'')+'/'+addDays(e0,1).replace(/-/g,'')+'&details='+encodeURIComponent(desc)+(rr?'&recur='+encodeURIComponent('RRULE:'+rr):'');
+ const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();
+}
+
+/* ---------- Gantt ---------- */
+function ganttSheet(){
+ const td=today(),DW=34,wk=Date.now()-7*864e5;
+ const ts=Object.values(S.tasks).filter(t=>t.status==='todo'||(t.status==='done'&&t.doneAt>wk));
+ const it=ts.map(t=>{const end=t.status==='done'?dstr(new Date(t.doneAt)):(t.due||t.start||td);let st=t.start||(t.due&&t.due<td?t.due:td);if(st>end)st=end;return{t,s:st,e:end}});
+ let from=addDays(td,-3),to=addDays(td,21);
+ it.forEach(x=>{if(x.s<from)from=x.s;if(x.e>to)to=x.e});
+ if(dayDiff(from,to)>120)to=addDays(from,120);
+ const n=dayDiff(from,to)+1,W=n*DW,days=[];for(let i=0;i<n;i++)days.push(addDays(from,i));
+ const J=['D','L','M','M','J','V','S'],MO=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+ const col=t=>t.collab?'repeating-linear-gradient(45deg,#14b8a6 0 6px,#ff4f7b 6px 12px)':t.owner===me?'#14b8a6':'#ff4f7b';
+ const tdx=dayDiff(from,td),now=tdx>=0&&tdx<n?`<i class="gnow" style="left:${tdx*DW+DW/2}px"></i>`:'';
+ const head=`<div class="gr gh"><div class="gl">${MO[+from.slice(5,7)-1]}</div><div class="gt" style="width:${W}px;display:flex;background:none">${days.map(d=>{const wd=new Date(d+'T12:00').getDay();return `<div class="gday ${wd%6===0?'we':''} ${d===td?'td':''}">${d.slice(8)==='01'?MO[+d.slice(5,7)-1]:J[wd]}<br>${+d.slice(8)}</div>`}).join('')}</div></div>`;
+ const groups={};it.sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:0).forEach(x=>{(groups[x.t.proj||'Sans projet']=groups[x.t.proj||'Sans projet']||[]).push(x)});
+ const names=Object.keys(groups).sort((a,b)=>a==='Sans projet'?1:b==='Sans projet'?-1:a.localeCompare(b));
+ const rows=names.map(g=>`<div class="gr gp"><div class="gl">${esc(g)}</div><div class="gt" style="width:${W}px">${now}</div></div>`+groups[g].map(x=>{
+  const l=Math.max(0,dayDiff(from,x.s))*DW+3,w=Math.max(1,Math.min(n,dayDiff(from,x.e)+1)-Math.max(0,dayDiff(from,x.s)))*DW-6,late=x.t.status==='todo'&&x.t.due&&x.t.due<td;
+  return `<div class="gr"><div class="gl" title="${esc(x.t.title)}">${esc(x.t.title)}</div><div class="gt" style="width:${W}px">${now}<button class="gb ${late?'late':''} ${x.t.status==='done'?'done':''}" data-act="open" data-id="${esc(x.t.id)}" style="left:${l}px;width:${w}px;background:${col(x.t)}" aria-label="${esc(x.t.title)}"></button></div></div>`}).join('')).join('');
+ openSheet(`<div class="row"><h2 style="flex:1;min-width:150px">Planning</h2><button class="btn y" type="button" id="gNew">Nouvelle tâche</button><button class="btn g" data-act="close">Fermer</button></div>
+ <div><span class="key"><i style="background:#14b8a6"></i>${esc(nameOf(me))}</span><span class="key"><i style="background:#ff4f7b"></i>${esc(nameOf(other(me)))}</span><span class="key"><i style="background:repeating-linear-gradient(45deg,#14b8a6 0 4px,#ff4f7b 4px 8px)"></i>À deux</span><span class="key"><i style="border:2px solid #ff4f7b"></i>En retard</span></div>
+ ${it.length?`<div class="gw" id="gW">${head}${rows}</div><p class="small" style="margin:8px 0 0">Une barre va du début à l'échéance. Touche-la pour modifier la tâche. Les tâches finies depuis moins d'une semaine sont pâles.</p>`:'<p class="empty">Aucune tâche à planifier. Ajoute un début et une échéance à tes tâches.</p>'}`,1);
+ $('#gNew').onclick=()=>taskSheet(null);
+ const gw=$('#gW');if(gw)gw.scrollLeft=Math.max(0,(tdx-2)*DW);
+}
+function closeSheet(){$('#ov').hidden=true}
+function tradeSheet(id){
+ const t=S.tasks[id],p=P(me),o=other(me),neg=negoIds();if(!t)return;
+ const theirs=Object.values(S.tasks).filter(x=>x.status==='todo'&&x.owner===o&&!neg.has(x.id));
+ openSheet(`<h2>Échanger « ${esc(t.title)} »</h2>
+ <p class="small" style="margin:0">Confie-la à ${esc(nameOf(o))} avec ou sans pièces, ou troque-la contre une de ses tâches.</p>
+ <h3 style="margin:14px 0 4px">Lui confier</h3>
+ <div class="seg">${[0,5,10,20].map(b=>`<button data-act="give" data-id="${esc(id)}" data-b="${b}" ${b>p.coins?'disabled style="opacity:.4"':''}>${b?b+' pièces':'Gratuit'}</button>`).join('')}</div>
+ <h3 style="margin:14px 0 4px">Troquer contre</h3>
+ ${theirs.map(x=>`<button class="opt" data-act="swap" data-id="${esc(id)}" data-s="${esc(x.id)}"><b>${esc(x.title)}</b> <span class="tag xp">${BASE[x.pts]} XP</span></button>`).join('')||'<p class="small">Aucune tâche disponible de son côté.</p>'}
+ <button class="btn g" data-act="close" style="width:100%;margin-top:12px">Fermer</button>`);
+}
+async function propose(kind,id,b,s){
+ const tr={id:uid(),kind,task:id,swap:s||'',bonus:b||0,from:me,to:other(me),status:'open',at:Date.now()};
+ closeSheet();S.trades[tr.id]=tr;render();toastMsg('Proposition envoyée à '+nameOf(other(me)),0);await put('trades',tr.id,tr);
+}
+async function answer(id,ok){
+ const tr=S.trades[id];if(!tr||tr.status!=='open')return;
+ const t=S.tasks[tr.task],s=tr.swap&&S.tasks[tr.swap];
+ const valid=t&&t.status==='todo'&&t.owner===tr.from&&(tr.kind!=='swap'||(s&&s.status==='todo'&&s.owner===tr.to));
+ const nt=Object.assign(clone(tr),{status:ok&&valid?'ok':'no'});
+ if(ok&&!valid)toastMsg('Cet échange n\'est plus possible',0);
+ const w=[put('trades',id,nt)];
+ if(ok&&valid){
+  w.push(put('tasks',t.id,Object.assign(clone(t),{owner:tr.to})));
+  if(s)w.push(put('tasks',s.id,Object.assign(clone(s),{owner:tr.from})));
+  const pm=clone(P(me)),pf=clone(P(tr.from));
+  if(pf){const pay=Math.min(tr.bonus,pf.coins);pf.coins-=pay;pf.st.trades++;pm.coins+=pay;pm.st.earned+=pay;w.push(put('players',tr.from,pf))}
+  pm.st.trades++;w.push(put('players',me,pm));
+  toastMsg('Marché conclu !',0);burst(60);
+ }
+ render();await Promise.all(w);
+}
+async function shop(act,id){
+ const p=clone(P(me)),it=SHOP.find(x=>x.id===id);if(!p||!it)return;
+ const wear=()=>{if(it.head)p.eq=p.eq.filter(x=>!SHOP.find(s=>s.id===x)?.head);p.eq.push(id)};
+ if(act==='buy'){if(p.coins<it.p||p.items.includes(id))return;p.coins-=it.p;p.items.push(id);wear();toastMsg(it.n+' achetée !',0);burst(40)}
+ else{if(!p.items.includes(id))return;if(p.eq.includes(id))p.eq=p.eq.filter(x=>x!==id);else wear()}
+ S.players[me]=p;view='me';render();await put('players',me,p);
+}
+function goalSheet(){const c=couple();openSheet(`<h2>Objectif de couple</h2><p class="small" style="margin:0">L'XP de vous deux remplit la jauge. Choisissez votre récompense.</p>
+ <form id="gF"><label class="small">Récompense<input id="gN" maxlength="50" value="${esc(c.goal)}"></label><label class="small">XP nécessaires<input id="gT" type="number" min="50" max="10000" step="50" value="${c.target}"></label>
+ <div class="row" style="margin-top:12px"><button class="btn" type="submit" style="flex:1">Enregistrer</button><button class="btn g" type="button" data-act="close">Annuler</button></div></form>`);
+ $('#gF').onsubmit=async e=>{e.preventDefault();const n=Object.assign(clone(couple()),{goal:$('#gN').value.trim()||'Récompense',target:Math.max(50,+$('#gT').value||500)});closeSheet();render();await put('meta','couple',n)};
+}
+
+/* ---------- Configuration des joueurs ---------- */
+let pickSp='lama';
+function setup(slot,edit){
+ if(!slot){const mp=P(me);openSheet(`<h2>Qui es-tu ?</h2><p class="small" style="margin:0">Chacun choisit sa place une fois sur son téléphone.</p>
+  ${['a','b'].map(id=>{const p=P(id);return `<button class="opt" data-act="slot" data-id="${id}" style="display:flex;align-items:center;gap:12px">${p?`<span style="width:56px">${ART(p.animal,p.eq,0)}</span><span><b>${esc(p.name)}</b><br><span class="small">Famille ${esc(p.fam)}</span></span>`:`<span><b>Place libre</b><br><span class="small">Créer mon joueur</span></span>`}</button>`}).join('')}
+  ${mp?`<button class="btn y" data-act="edit" style="width:100%;margin-top:10px">Modifier mon troupeau (animal, nom)</button>`:''}`);return}
+ const cur=edit?P(slot):null;if(cur)pickSp=cur.animal;
+ openSheet(`<h2>${cur?'Modifier mon troupeau':'Ton troupeau'}</h2><form id="sF"><label class="small">Ton prénom<input id="sN" maxlength="20" required></label>
+  <label class="small">Nom de ta famille<input id="sFam" maxlength="24" placeholder="des Nuages" required></label>
+  <p class="small" style="margin:12px 0 0">Ton animal${cur?' : toute la famille change, l\'XP, les bébés et les accessoires sont conservés':''}</p><div class="pick" id="sP">${Object.keys(SP).map(k=>`<button type="button" data-sp="${k}" aria-pressed="${k===pickSp}">${ART(k,[],0)}${SP[k].n}</button>`).join('')}</div>
+  <button class="btn y" style="width:100%" type="submit">${cur?'Enregistrer':'Faire naître mon premier <span id="sSp">'+SP[pickSp].n.toLowerCase()+'</span>'}</button>${cur?'<button class="btn g" type="button" data-act="close" style="width:100%;margin-top:8px">Annuler</button>':''}</form>`);
+ if(cur){$('#sN').value=cur.name;$('#sFam').value=cur.fam}
+ $('#sP').onclick=e=>{const b=e.target.closest('[data-sp]');if(!b)return;pickSp=b.dataset.sp;$('#sP').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));const t=$('#sSp');if(t)t.textContent=SP[pickSp].n.toLowerCase()};
+ $('#sF').onsubmit=async e=>{e.preventDefault();const name=$('#sN').value.trim(),fam=$('#sFam').value.trim();
+  if(cur){const p=Object.assign(clone(P(slot)),{name,fam,animal:pickSp});closeSheet();S.players[slot]=p;view='me';render();toastMsg('Troupeau mis à jour',0);burst(60);await put('players',slot,p);return}
+  const p={id:slot,name,fam,animal:pickSp,xp:0,coins:10,streak:0,last:'',items:[],eq:[],st:{}};
+  me=slot;LS.set('tt_me',me);closeSheet();S.players[slot]=p;view='me';render();burst(100);await put('players',slot,p)};
+}
+
+/* ---------- Toast & confettis ---------- */
+let tT;
+function toastMsg(m,canUndo){$('#toastMsg').textContent=m;$('#toastBtn').hidden=!canUndo;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>{$('#toast').hidden=true},canUndo?5000:3200)}
+const toast=m=>toastMsg(m,0);window.toastMsg=toastMsg;
+const cv=$('#fx'),cx=cv.getContext('2d');let parts=[],raf=0;
+function burst(n){
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ cv.width=innerWidth;cv.height=innerHeight;const cols=['#ffc531','#ff4f7b','#14b8a6','#8b5cf6','#ffffff'];
+ for(let i=0;i<n;i++)parts.push({x:innerWidth/2,y:innerHeight*.35,vx:(Math.random()-.5)*12,vy:-Math.random()*11-3,r:Math.random()*5+3,c:cols[i%5],a:Math.random()*6,l:90});
+ if(!raf)raf=requestAnimationFrame(step);
+}
+function step(){cx.clearRect(0,0,cv.width,cv.height);parts=parts.filter(p=>p.l-->0);
+ parts.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.a+=.2;cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.fillStyle=p.c;cx.fillRect(-p.r,-p.r/2,p.r*2,p.r);cx.restore()});
+ raf=parts.length?requestAnimationFrame(step):0;if(!raf)cx.clearRect(0,0,cv.width,cv.height)}
+
+/* ---------- Événements ---------- */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act],[data-tab]');if(!b)return;
+ if(b.dataset.tab){tab=b.dataset.tab;render();return}
+ const a=b.dataset.act,id=b.dataset.id;
+ if(a==='done')complete(id);else if(a==='del')removeTask(id);else if(a==='open')taskSheet(id);else if(a==='doneinfo')doneSheet(id);else if(a==='trade')tradeSheet(id);
+ else if(a==='give')propose('give',id,+b.dataset.b);else if(a==='swap')propose('swap',id,0,b.dataset.s);
+ else if(a==='acc')answer(id,1);else if(a==='ref')answer(id,0);
+ else if(a==='cancel'){del('trades',id).then(render);render()}
+ else if(a==='buy'||a==='equip')shop(a,id);
+ else if(a==='close')closeSheet();
+ else if(a==='edit')setup(me,1);
+ else if(a==='slot'){if(P(id)){me=id;LS.set('tt_me',me);closeSheet();view='me';render()}else setup(id)}
+});
+$('#sw').onclick=e=>{const b=e.target.closest('[data-v]');if(b){view=b.dataset.v;render()}};
+$('#fMore').onclick=()=>{if(!isReady()||!P(me))return;taskSheet(null,$('#fTitle').value.trim());$('#fTitle').value=''};
+$('#fGantt').onclick=()=>{if(isReady()&&P(me))ganttSheet()};
+$('#addForm').onsubmit=addTask;
+$('#toastBtn').onclick=doUndo;
+$('#me').onclick=()=>isReady()&&setup();
+$('#goalEdit').onclick=goalSheet;
+/* ---------- Mises à jour du jeu (app Android) ---------- */
+const AND=window.Android;
+if(AND&&AND.webVersion){$('#appBox').hidden=false;try{$('#appVer').textContent='Application '+AND.version()+' · jeu '+AND.webVersion()}catch(e){}
+ $('#appCheck').onclick=()=>{toastMsg('Recherche…',0);AND.check()}}
+function updBanner(txt,btn,fn){const old=$('#upd');if(old)old.remove();const d=document.createElement('div');d.className='banner';d.id='upd';d.style.cssText='display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap';
+ const t=document.createElement('span');t.textContent=txt;d.append(t);if(btn){const b=document.createElement('button');b.className='btn';b.textContent=btn;b.onclick=fn;d.append(b)}document.querySelector('.top').after(d)}
+window.troupeauWebState=(st,v)=>{
+ if(st==='ready')updBanner('Nouvelle version du jeu prête','Redémarrer',()=>AND.reload());
+ else if(st==='apk')updBanner('Une nouvelle version de l\'application est à installer');
+ else if(st==='uptodate')toastMsg('Le jeu est à jour',0);
+ else if(st==='error')toastMsg('Impossible de vérifier pour l\'instant',0)};
+$('#codeChange').onclick=()=>houseSheet(1);
+$('#codeCopy').onclick=async()=>{try{await navigator.clipboard.writeText(code);toastMsg('Code copié',0)}catch(e){toastMsg('Code : '+code,0)}};
+$('#ov').onclick=e=>{if(e.target.id==='ov'&&P(me))closeSheet()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&P(me))closeSheet()});
+
+/* ---------- Démarrage ---------- */
+function goLocal(){
+ mode='local';const d=LS.get('tt_local')||{};S.tasks=d.tasks||{};S.players=d.players||{};S.trades=d.trades||{};S.couple=d.couple||null;
+ const bn=document.createElement('div');bn.className='banner';bn.textContent='Mode hors ligne : les données restent sur cet appareil et ne sont pas partagées.';document.querySelector('.top').after(bn);render();
+}
+function syncErr(){if($('#syncErr'))return;const bn=document.createElement('div');bn.className='banner';bn.id='syncErr';bn.textContent='Synchronisation impossible : vérifie la connexion et les règles Firestore.';document.querySelector('.top').after(bn)}
+function watch(coll){db.collection(coll).onSnapshot(sn=>{const o={};sn.docs.forEach(d=>{const v=Object.assign({},d.data());o[v.id||d.id]=v});S[coll]=o;ready[coll]=1;const e=$('#syncErr');e&&e.remove();render()},()=>{ready[coll]=1;syncErr();render()})}
+function startDb(){mode='db';['tasks','players','trades'].forEach(watch);
+ db.doc('meta/couple').onSnapshot(sn=>{S.couple=sn.exists?Object.assign({},sn.data()):null;ready.couple=1;render()},()=>{ready.couple=1;syncErr();render()});
+ const cd=$('#codeBox');if(cd&&code){cd.hidden=false;$('#codeTxt').textContent=code}}
+let code=LS.get('tt_code');
+function connect(c){
+ if(db&&c!==code){LS.set('tt_code',c);LS.set('tt_me',null);location.reload();return}
+ code=c;LS.set('tt_code',c);closeSheet();
+ try{if(!firebase.apps.length){firebase.initializeApp(window.TROUPEAU_FIREBASE);firebase.firestore().enablePersistence().catch(()=>{})}}catch(e){return goLocal()}
+ const fs=firebase.firestore(),base='foyers/'+c+'/';
+ db={doc:p=>fs.doc(base+p),collection:p=>fs.collection(base+p)};
+ startDb();
+}
+function houseSheet(sw){
+ const gen=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let r='';const a=new Uint32Array(10);crypto.getRandomValues(a);a.forEach(x=>r+=A[x%A.length]);return r};
+ openSheet(`<h2>Votre foyer</h2><p class="small" style="margin:0">Le premier crée le foyer et donne le code à l'autre. Le code relie vos deux téléphones : gardez-le pour vous.</p>
+ <button class="btn y" id="hNew" style="width:100%;margin:14px 0">Créer notre foyer</button>
+ <form id="hF"><label class="small">J'ai déjà un code<input id="hC" maxlength="12" autocapitalize="characters" placeholder="Code à 10 caractères"></label><button class="btn" style="width:100%;margin-top:8px" type="submit">Rejoindre</button></form>${sw?`<p class="small" style="margin:14px 0 0">Code actuel : <b>${esc(code)}</b>. Les données restent dans l'ancien foyer : il suffit de retaper ce code pour y revenir.</p><button class="btn g" data-act="close" style="width:100%;margin-top:10px">Annuler</button>`:''}`);
+ $('#hNew').onclick=()=>{const c=gen();if(sw)LS.set('tt_new',1);connect(c);setTimeout(()=>toastMsg('Code du foyer : '+c+' (aussi dans Trophées)',0),300)};
+ $('#hF').onsubmit=e=>{e.preventDefault();const c=$('#hC').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<8)return toastMsg('Le code fait 10 caractères',0);connect(c)};
+}
+render();drawMeadow();
+if(window.claude&&window.claude.use){
+ const to=setTimeout(()=>{if(mode==='wait')goLocal()},15000);
+ window.claude.use('db').then(d=>{clearTimeout(to);if(mode!=='wait')return;if(!d)return goLocal();db=d;code='';startDb()}).catch(()=>{clearTimeout(to);if(mode==='wait')goLocal()});
+}else if(window.TROUPEAU_FIREBASE&&window.firebase){if(code){connect(code);if(LS.get('tt_new')){LS.set('tt_new',null);setTimeout(()=>toastMsg('Nouveau foyer : '+code+' (aussi dans Trophées)',0),800)}}else houseSheet()}
+else goLocal();
+}
+</script>
+</body>
+</html>
